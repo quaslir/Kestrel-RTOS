@@ -1,5 +1,5 @@
-#ifndef KESTREL_PORT_H
-#define KESTREL_PORT_H
+#ifndef KESTREL_PORT_CM4F_H
+#define KESTREL_PORT_CM4F_H
 
 #include <stdint.h>
 #include <stdbool.h>

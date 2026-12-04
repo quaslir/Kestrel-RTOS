@@ -2,8 +2,17 @@
 #include "kestrel_internal.h"
 #include "kestrel/critical.h"
 #include "wait_list.h"
-#include <string.h>
 #include "port.h"
+
+static void kestrel_memcpy(void *dst, const void *src, uint32_t len)
+{
+    uint8_t *d = (uint8_t *)dst;
+    uint8_t *s = (uint8_t *)src;
+    for (uint32_t i = 0; i < len; i++) {
+        d[i] = s[i];
+    }
+}
+
 kestrel_status_t kestrel_queue_init(kestrel_queue_t *q, void *storage, uint32_t item_size,
                                     uint32_t capacity)
 {
@@ -31,9 +40,9 @@ kestrel_status_t kestrel_queue_send(kestrel_queue_t *q, const void *item, uint32
     KESTREL_CRITICAL {
         if (!wait_list_is_empty(&q->receivers)) {
             kestrel_tcb_t *tcb = kestrel_wake_one(&q->receivers);
-            memcpy(tcb->wait_data, item, q->item_size);
+            kestrel_memcpy(tcb->wait_data, item, q->item_size);
         } else if (q->count < q->capacity) {
-            memcpy(q->storage + (q->tail * q->item_size), item, q->item_size);
+            kestrel_memcpy(q->storage + (q->tail * q->item_size), item, q->item_size);
 
             q->tail = (q->tail + 1) % q->capacity;
             q->count++;
@@ -64,12 +73,12 @@ kestrel_status_t kestrel_queue_receive(kestrel_queue_t *q, void *buffer, uint32_
     kestrel_status_t result = KESTREL_OK;
     KESTREL_CRITICAL {
         if (q->count > 0) {
-            memcpy(buffer, q->storage + (q->head * q->item_size), q->item_size);
+            kestrel_memcpy(buffer, q->storage + (q->head * q->item_size), q->item_size);
             q->head = (q->head + 1) % q->capacity;
             q->count--;
             if (!wait_list_is_empty(&q->senders)) {
                 kestrel_tcb_t *tcb = kestrel_wake_one(&q->senders);
-                memcpy(q->storage + (q->tail * q->item_size), tcb->wait_data, q->item_size);
+                kestrel_memcpy(q->storage + (q->tail * q->item_size), tcb->wait_data, q->item_size);
                 q->tail = (q->tail + 1) % q->capacity;
                 q->count++;
             }
