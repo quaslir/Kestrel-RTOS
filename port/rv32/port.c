@@ -1,7 +1,8 @@
 #include "port.h"
+#include "wren.h"
+#include "frame.h"
 #include <stdint.h>
 #include <stdbool.h>
-#include "wren.h"
 
 static uint64_t next_tick = 0;
 
@@ -39,7 +40,23 @@ void port_yield(void)
 }
 uint32_t *port_init_stack(uint32_t *stack_end, void (*fn)(void *), void *arg, void (*exit_fn)(void))
 {
-    return 0;
+    uint32_t *stack_end_aligned = (uint32_t *)((uintptr_t)stack_end & ~(uintptr_t)15);
+    uint32_t *frame = stack_end_aligned - FRAME_WORDS;
+    uint32_t *mepc = frame;
+    uint32_t *ra = frame + FRAME_RA;
+    uint32_t *mstatus = frame + FRAME_MSTATUS;
+    uint32_t *a0 = frame + FRAME_A0;
+
+    for (uint8_t i = 0; i < FRAME_WORDS; i++) {
+        frame[i] = 0;
+    }
+
+    *mepc = (uint32_t)fn;
+    *ra = (uint32_t)exit_fn;
+    *mstatus = MSTATUS_MPIE;
+    *a0 = (uint32_t)arg;
+
+    return frame;
 }
 __attribute__((noreturn)) void port_start_first_task(void)
 {
