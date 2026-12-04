@@ -1,7 +1,13 @@
 #ifndef KESTREL_PORT_RV32_H
 #define KESTREL_PORT_RV32_H
 
-#define MIE_MASK (1u << 3)
+#define MIE_MASK    (1u << 3)
+#define PORT_CLK_HZ 4000000
+#ifndef PORT_TICK_HZ
+#define PORT_TICK_HZ 1000
+#endif
+#define PORT_TICK_CYCLES (PORT_CLK_HZ / PORT_TICK_HZ)
+#define MTIE_MASK        (1u << 7)
 #include <stdint.h>
 #include <stdbool.h>
 void port_init(void);

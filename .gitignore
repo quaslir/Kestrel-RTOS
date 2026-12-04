@@ -1,6 +1,8 @@
 # Build output (also contains fetched CMSIS in build/_deps)
 build/
 cmake-build-*/
+build-dbg/
+build-rv32/
 
 # clangd index and cache
 .cache/
