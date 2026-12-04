@@ -2,6 +2,17 @@
 #include "stm32f3xx.h"
 #include "kestrel/time.h"
 #include "kestrel_internal.h"
+
+static void push_zeros(uint32_t **preg, uint8_t times)
+{
+    uint32_t *reg = *preg;
+    for (uint8_t i = 0; i < times; i++) {
+        *--reg = 0U;
+    }
+
+    *preg = reg;
+}
+
 __attribute__((naked)) void SVC_Handler(void)
 {
     // clang-format off
@@ -86,4 +97,24 @@ void port_exit_critical(uint32_t old_basepri)
 bool port_in_isr(void)
 {
     return __get_IPSR() != 0;
+}
+
+uint32_t *port_init_stack(uint32_t *stack_end, void (*fn)(void *), void *arg, void (*exit_fn)(void))
+{
+    uint32_t *sp = stack_end;
+    *--sp = INITIAL_XPSR;
+    *--sp = (uint32_t)fn & CLEAR_BIT_ZERO;
+    *--sp = (uint32_t)exit_fn;
+
+    push_zeros(&sp, 4);
+
+    *--sp = (uint32_t)arg;
+    push_zeros(&sp, 8);
+    *--sp = PORT_EXC_RETURN_THREAD_PSP;
+    return sp;
+}
+void port_start_first_task(void)
+{
+    __asm volatile("svc 0");
+    __builtin_unreachable();
 }

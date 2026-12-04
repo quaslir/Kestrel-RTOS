@@ -30,16 +30,6 @@ __attribute__((noreturn)) static void idle_task(void *arg)
     }
 }
 
-static void push_zeros(uint32_t **preg, uint8_t times)
-{
-    uint32_t *reg = *preg;
-    for (uint8_t i = 0; i < times; i++) {
-        *--reg = 0U;
-    }
-
-    *preg = reg;
-}
-
 static void make_ready(kestrel_tcb_t *tcb)
 {
     tcb->state = KESTREL_TASK_READY;
@@ -62,21 +52,6 @@ __attribute__((noreturn)) static void task_exit(void)
         __asm volatile("wfi");
     }
 }
-static uint32_t *build_frame(uint32_t *stack_end, kestrel_task_fn_t fn, void *arg)
-{
-    uint32_t *sp = stack_end;
-    *--sp = INITIAL_XPSR;
-    *--sp = (uint32_t)fn & CLEAR_BIT_ZERO;
-    *--sp = (uint32_t)&task_exit;
-
-    push_zeros(&sp, 4);
-
-    *--sp = (uint32_t)arg;
-    push_zeros(&sp, 8);
-    *--sp = PORT_EXC_RETURN_THREAD_PSP;
-    return sp;
-}
-
 kestrel_task_result_t kestrel_new_task(kestrel_task_fn_t task, void *data, uint8_t priority)
 {
     kestrel_task_result_t result;
@@ -96,7 +71,7 @@ kestrel_task_result_t kestrel_new_task(kestrel_task_fn_t task, void *data, uint8
         return result;
     }
 
-    uint32_t *sp = build_frame(&stacks[task_count][KESTREL_STACK_WORDS], task, data);
+    uint32_t *sp = port_init_stack(&stacks[task_count][KESTREL_STACK_WORDS], task, data, task_exit);
 
     result.status = KESTREL_OK;
     result.id = task_count;
@@ -112,13 +87,13 @@ void kestrel_start(void)
     if (task_count == 0) {
         kernel_halt();
     }
-
-    idle_tcb.sp = build_frame(idle_stack + KESTREL_IDLE_STACK_WORDS, &idle_task, NULL);
+    idle_tcb.sp =
+        port_init_stack(idle_stack + KESTREL_IDLE_STACK_WORDS, idle_task, NULL, task_exit);
     kestrel_current = &idle_tcb;
     kestrel_schedule();
     port_init();
     idle_tcb.state = KESTREL_TASK_READY;
-    __asm volatile("svc 0"); // enter the interrupt handler mode
+    port_start_first_task();
 
     kernel_halt();
 }
