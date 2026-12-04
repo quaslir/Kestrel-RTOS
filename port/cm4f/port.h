@@ -15,7 +15,9 @@
 void port_init(void);
 
 void port_yield(void);
-
+uint32_t *port_init_stack(uint32_t *stack_end, void (*fn)(void *), void *arg,
+                          void (*exit_fn)(void));
+__attribute__((noreturn)) void port_start_first_task(void);
 uint32_t port_enter_critical(void);
 void port_exit_critical(uint32_t old_basepri);
 bool port_in_isr(void);
