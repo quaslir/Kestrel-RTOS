@@ -10,7 +10,7 @@ endif()
 
 project(KestrelRTOS
     VERSION 1.0.0
-    DESCRIPTION "Preemptive real-time kernel for ARM Cortex-M4F"
+    DESCRIPTION "Preemptive real-time kernel for ARM Cortex-M4F and RISC-V (wren-rv32)"
     LANGUAGES C ASM)
 
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
@@ -49,10 +49,23 @@ option(KESTREL_WARNINGS_AS_ERRORS   "Treat compiler warnings as errors"  OFF)
 option(KESTREL_BUILD_EXAMPLES       "Build the example firmware"          ${KESTREL_IS_TOP_LEVEL})
 option(KESTREL_BUILD_BENCHMARKS     "Build the benchmark firmware"        ${KESTREL_IS_TOP_LEVEL})
 
+set(KESTREL_PORT cm4f CACHE STRING "Kestrel port (port/<name>): cm4f or rv32")
+set_property(CACHE KESTREL_PORT PROPERTY STRINGS cm4f rv32)
+if(NOT EXISTS ${PROJECT_SOURCE_DIR}/port/${KESTREL_PORT}/port.h)
+    message(FATAL_ERROR "KESTREL_PORT=${KESTREL_PORT}: port/${KESTREL_PORT}/port.h not found")
+endif()
+if(KESTREL_PORT STREQUAL "cm4f")
+    set(KESTREL_PORT_IS_CM4F ON)
+else()
+    set(KESTREL_PORT_IS_CM4F OFF)
+endif()
+
 set(KESTREL_OPENOCD_ARGS "-f;board/st_nucleo_f3.cfg"
     CACHE STRING "OpenOCD arguments used by the flash_<firmware> targets")
 
-include(cmake/dependencies.cmake)
+if(KESTREL_PORT_IS_CM4F)
+    include(cmake/dependencies.cmake)
+endif()
 
 # ---------------------------------------------------------------------------
 # Warnings: applied to Kestrel's own code and firmware, never forced on users
@@ -68,8 +81,12 @@ target_compile_options(kestrel_warnings INTERFACE
     $<$<BOOL:${KESTREL_WARNINGS_AS_ERRORS}>:-Werror>)
 
 # ---------------------------------------------------------------------------
-# Kernel + Cortex-M4F port
+# Kernel + port (port/${KESTREL_PORT}: every .c and .S file in it)
 # ---------------------------------------------------------------------------
+file(GLOB KESTREL_PORT_SOURCES CONFIGURE_DEPENDS
+    ${PROJECT_SOURCE_DIR}/port/${KESTREL_PORT}/*.c
+    ${PROJECT_SOURCE_DIR}/port/${KESTREL_PORT}/*.S)
+
 add_library(kestrel OBJECT
     kernel/src/task.c
     kernel/src/time.c
@@ -78,7 +95,7 @@ add_library(kestrel OBJECT
     kernel/src/semaphore.c
     kernel/src/mutex.c
     kernel/src/queue.c
-    port/cm4f/port.c)
+    ${KESTREL_PORT_SOURCES})
 add_library(Kestrel::kernel ALIAS kestrel)
 
 target_include_directories(kestrel
@@ -86,7 +103,7 @@ target_include_directories(kestrel
         ${PROJECT_SOURCE_DIR}/kernel/include
     PRIVATE
         ${PROJECT_SOURCE_DIR}/kernel/src
-        ${PROJECT_SOURCE_DIR}/port/cm4f)
+        ${PROJECT_SOURCE_DIR}/port/${KESTREL_PORT})
 
 target_compile_definitions(kestrel PUBLIC
     KESTREL_MAX_TASKS=${KESTREL_MAX_TASKS}
@@ -95,10 +112,12 @@ target_compile_definitions(kestrel PUBLIC
     KESTREL_CFG_PRIORITY_INHERITANCE=$<BOOL:${KESTREL_PRIORITY_INHERITANCE}>)
 
 target_compile_options(kestrel PRIVATE -ffunction-sections -fdata-sections)
-target_link_libraries(kestrel
-    PUBLIC  cmsis
-    PRIVATE kestrel_warnings)
+target_link_libraries(kestrel PRIVATE kestrel_warnings)
+if(KESTREL_PORT_IS_CM4F)
+    target_link_libraries(kestrel PUBLIC cmsis)
+endif()
 
+if(KESTREL_PORT_IS_CM4F)
 # ---------------------------------------------------------------------------
 # Board drivers (NUCLEO-F303RE): clock, GPIO, SysTick, UART
 # ---------------------------------------------------------------------------
@@ -169,12 +188,13 @@ endif()
 if(KESTREL_BUILD_BENCHMARKS AND EXISTS ${PROJECT_SOURCE_DIR}/bench/CMakeLists.txt)
     add_subdirectory(bench)
 endif()
+endif()
 
 # ---------------------------------------------------------------------------
 # Configuration summary
 # ---------------------------------------------------------------------------
 if(KESTREL_IS_TOP_LEVEL)
-    message(STATUS "Kestrel ${PROJECT_VERSION} (${CMAKE_BUILD_TYPE})")
+    message(STATUS "Kestrel ${PROJECT_VERSION} (${CMAKE_BUILD_TYPE}), port: ${KESTREL_PORT}")
     message(STATUS "  tasks: ${KESTREL_MAX_TASKS}, stack: ${KESTREL_STACK_WORDS} words, "
                    "idle stack: ${KESTREL_IDLE_STACK_WORDS} words")
     message(STATUS "  priority inheritance: ${KESTREL_PRIORITY_INHERITANCE}, "
