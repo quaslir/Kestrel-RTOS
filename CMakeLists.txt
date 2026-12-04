@@ -65,6 +65,8 @@ set(KESTREL_OPENOCD_ARGS "-f;board/st_nucleo_f3.cfg"
 
 if(KESTREL_PORT_IS_CM4F)
     include(cmake/dependencies.cmake)
+elseif(KESTREL_PORT STREQUAL "rv32")
+    include(cmake/wren.cmake)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -115,6 +117,8 @@ target_compile_options(kestrel PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(kestrel PRIVATE kestrel_warnings)
 if(KESTREL_PORT_IS_CM4F)
     target_link_libraries(kestrel PUBLIC cmsis)
+elseif(KESTREL_PORT STREQUAL "rv32")
+    target_link_libraries(kestrel PUBLIC wren)
 endif()
 
 if(KESTREL_PORT_IS_CM4F)

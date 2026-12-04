@@ -22,7 +22,7 @@ Index:
 
 ---
 If:
-  PathExclude: test/.*
+  PathExclude: [test/.*, port/rv32/.*]
 CompileFlags:
   CompilationDatabase: build
   Add:
@@ -40,3 +40,9 @@ If:
   PathMatch: test/.*
 CompileFlags:
   CompilationDatabase: build-test
+
+---
+If:
+  PathMatch: port/rv32/.*
+CompileFlags:
+  CompilationDatabase: build-rv32

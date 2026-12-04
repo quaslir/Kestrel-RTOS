@@ -1,8 +1,37 @@
 #include "port.h"
 #include <stdint.h>
 #include <stdbool.h>
+#include "wren.h"
+
+static uint64_t next_tick = 0;
+
+static uint64_t read_mtime(void)
+{
+    uint32_t hi = 0;
+    uint32_t low = 0;
+    do {
+        hi = MTIME_HI;
+        low = MTIME_LO;
+    } while (hi != MTIME_HI);
+    uint64_t result = 0;
+    result |= ((uint64_t)hi << 32);
+    result |= low;
+
+    return result;
+}
+
+static void write_mtimecmp(uint64_t time)
+{
+    MTIMECMP_LO = 0xFFFFFFFF;
+    MTIMECMP_HI = ((uint32_t)(time >> 32));
+    MTIMECMP_LO = (uint32_t)time;
+}
+
 void port_init(void)
 {
+    next_tick = read_mtime() + PORT_TICK_CYCLES;
+    write_mtimecmp(next_tick);
+    __asm volatile("csrs mie, %0" : : "r"(MTIE_MASK) : "memory");
 }
 
 void port_yield(void)
