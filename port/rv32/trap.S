@@ -49,6 +49,21 @@ csrr t0, mstatus // save mstatus
 sw t0, 4*FRAME_MSTATUS(sp)
 
 
+la t0, kestrel_current
+
+lw t0, 0(t0)
+
+sw sp, 0(t0)
+
+call port_trap_handler
+
+port_restore_context:
+la t0, kestrel_current
+
+lw t0, 0(t0)
+
+lw sp, 0(t0)
+
 lw t0, 4*FRAME_MEPC(sp)// load mepc
 
 csrw mepc, t0
