@@ -17,10 +17,16 @@ __attribute__((noreturn)) void port_start_first_task(void)
 }
 uint32_t port_enter_critical(void)
 {
-    return 0;
+    volatile uint32_t old = 0;
+    __asm volatile("csrrc %0, mstatus, %1" : "=r"(old) : "r"(MIE_MASK) : "memory");
+
+    return old;
 }
-void port_exit_critical(uint32_t old_basepri)
+void port_exit_critical(uint32_t old)
 {
+    if (old & MIE_MASK) {
+        __asm volatile("csrs mstatus, %0" : : "r"(MIE_MASK) : "memory");
+    }
 }
 bool port_in_isr(void)
 {
