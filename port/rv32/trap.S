@@ -3,7 +3,7 @@
 .section .text
 
 .globl port_trap_entry
-
+.globl port_restore_context
 .align 2
 
 port_trap_entry:

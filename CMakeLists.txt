@@ -43,6 +43,9 @@ endif()
 # ---------------------------------------------------------------------------
 set(KESTREL_MAX_TASKS        8   CACHE STRING "Maximum number of application tasks")
 set(KESTREL_STACK_WORDS      256 CACHE STRING "Stack size of each task, in 32-bit words")
+if(KESTREL_PORT STREQUAL "rv32")
+    set(KESTREL_IDLE_STACK_WORDS 128 CACHE STRING "Stack size of the idle task, in 32-bit words")
+endif()
 set(KESTREL_IDLE_STACK_WORDS 64  CACHE STRING "Stack size of the idle task, in 32-bit words")
 option(KESTREL_PRIORITY_INHERITANCE "Enable mutex priority inheritance"  ON)
 option(KESTREL_WARNINGS_AS_ERRORS   "Treat compiler warnings as errors"  OFF)
@@ -118,7 +121,9 @@ target_link_libraries(kestrel PRIVATE kestrel_warnings)
 if(KESTREL_PORT_IS_CM4F)
     target_link_libraries(kestrel PUBLIC cmsis)
 elseif(KESTREL_PORT STREQUAL "rv32")
+    set(KESTREL_WREN_TICK_HZ 1000 CACHE STRING "Kestrel tick rate on wren, Hz (mtime runs at 40 MHz)")
     target_link_libraries(kestrel PUBLIC wren)
+    target_compile_definitions(kestrel PUBLIC PORT_TICK_HZ=${KESTREL_WREN_TICK_HZ}u)
 endif()
 
 if(KESTREL_PORT_IS_CM4F)
@@ -191,6 +196,46 @@ endif()
 
 if(KESTREL_BUILD_BENCHMARKS AND EXISTS ${PROJECT_SOURCE_DIR}/bench/CMakeLists.txt)
     add_subdirectory(bench)
+endif()
+elseif(KESTREL_PORT STREQUAL "rv32")
+# ---------------------------------------------------------------------------
+# wren-rv32: firmware runs from RAM at 0; <name>.hex is one 32-bit word per
+# line, the format of the wren RAM INIT_FILE and of the boot loader image
+# ---------------------------------------------------------------------------
+set(KESTREL_WREN_RAM_WORDS 8192 CACHE STRING "wren RAM size in 32-bit words (cpu generic MEM_DEPTH)")
+set(KESTREL_LINKER_SCRIPT  ${PROJECT_SOURCE_DIR}/startup/wren/wren.ld
+    CACHE FILEPATH "Linker script used by kestrel_add_firmware()")
+set(KESTREL_STARTUP_SOURCE ${PROJECT_SOURCE_DIR}/startup/wren/start.S
+    CACHE FILEPATH "Startup file used by kestrel_add_firmware()")
+
+function(kestrel_add_firmware name)
+    if(NOT ARGN)
+        message(FATAL_ERROR "kestrel_add_firmware(${name}): no sources given")
+    endif()
+    math(EXPR ram_bytes "${KESTREL_WREN_RAM_WORDS} * 4")
+
+    add_executable(${name} ${ARGN} ${KESTREL_STARTUP_SOURCE})
+    set_target_properties(${name} PROPERTIES
+        SUFFIX       ".elf"
+        LINK_DEPENDS ${KESTREL_LINKER_SCRIPT})
+
+    target_link_libraries(${name} PRIVATE Kestrel::kernel kestrel_warnings)
+    target_link_options(${name} PRIVATE
+        -T${KESTREL_LINKER_SCRIPT}
+        -Wl,--defsym=WREN_RAM_BYTES=${ram_bytes}
+        -Wl,--no-warn-rwx-segments
+        -Wl,-Map=$<TARGET_FILE_DIR:${name}>/${name}.map
+        -Wl,--print-memory-usage)
+
+    add_custom_command(TARGET ${name} POST_BUILD
+        COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:${name}> $<TARGET_FILE_DIR:${name}>/${name}.bin
+        COMMAND sh -c "od -An -v -tx4 -w4 '$<TARGET_FILE_DIR:${name}>/${name}.bin' | tr -d ' ' > '$<TARGET_FILE_DIR:${name}>/${name}.hex'"
+        COMMAND ${CMAKE_SIZE} $<TARGET_FILE:${name}>
+        VERBATIM)
+endfunction()
+
+if(KESTREL_BUILD_EXAMPLES AND EXISTS ${PROJECT_SOURCE_DIR}/examples/wren/CMakeLists.txt)
+    add_subdirectory(examples/wren)
 endif()
 endif()
 

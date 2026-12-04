@@ -2,7 +2,7 @@
 #define KESTREL_PORT_RV32_H
 
 #define MIE_MASK    (1u << 3)
-#define PORT_CLK_HZ 4000000
+#define PORT_CLK_HZ 40000000
 #ifndef PORT_TICK_HZ
 #define PORT_TICK_HZ 1000
 #endif
