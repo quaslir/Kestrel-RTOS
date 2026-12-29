@@ -22,7 +22,7 @@ Index:
 
 ---
 If:
-  PathExclude: [test/.*, port/rv32/.*]
+  PathExclude: [test/.*, port/rv32/.*, examples/wren/.*, startup/wren/.*]
 CompileFlags:
   CompilationDatabase: build
   Add:
@@ -46,3 +46,9 @@ If:
   PathMatch: port/rv32/.*
 CompileFlags:
   CompilationDatabase: build-rv32
+
+---
+If:
+  PathMatch: [examples/wren/.*, startup/wren/.*]
+CompileFlags:
+  CompilationDatabase: build-wren

@@ -27,3 +27,5 @@ build-test/
 # Benchmark logs and local notes
 bench/*.log
 bench/m6_*_results.md
+build*/
+compile_commands.json
