@@ -10,6 +10,9 @@ Kernel internals (`kestrel_internal.h`, `ready.h`, `wait_list.h`) are private an
 - **Blocks** — the call may put the calling task to sleep.
 - **ISR** — the call may be used from an interrupt handler (see [Interrupts](#interrupts)).
 
+
+> **Ports.** The API is identical on both ports. The sections on critical sections and interrupt priorities describe the Cortex-M4F port (`cm4f`). On the RISC-V port (`rv32`) a critical section clears `mstatus.MIE`, masking all interrupts, and only the machine-timer interrupt is handled, so the ISR functions are not yet usable from peripheral interrupts there.
+
 ---
 
 ## Contents
